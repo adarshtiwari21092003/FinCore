@@ -1,12 +1,11 @@
-
 services:
-  # Node.js API
   - type: web
     name: fincore-api
-    runtime: node
-    rootDir: apps/api
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: /bin/sh -c "npm run migrate && npm start"
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -22,16 +21,15 @@ services:
       - key: WEB_ORIGIN
         sync: false
 
-  # Python Risk Analytics
   - type: web
     name: fincore-risk
     runtime: python
+    plan: free
     rootDir: services/risk
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
 
-  # React Frontend
   - type: web
     name: fincore-frontend
     runtime: static
@@ -50,3 +48,4 @@ databases:
   - name: fincore-db
     databaseName: fincore
     user: fincore_user
+    plan: free
