@@ -1,0 +1,249 @@
+openapi: 3.1.0
+info:
+  title: FinCore Simulation API
+  version: 1.1.0
+  description: Local educational wallet/ledger API. Synthetic data only; not for real funds.
+servers:
+  - url: http://localhost:5000/api/v1
+security: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+    AuthTokens:
+      type: object
+      properties:
+        token: { type: string, description: Short-lived JWT access token }
+        refreshToken: { type: string, description: Opaque rotating refresh token }
+paths:
+  /health:
+    get:
+      summary: API and database health
+      responses:
+        '200': { description: Healthy }
+        '503': { description: Database unavailable }
+  /auth/register:
+    post:
+      summary: Register a synthetic demo account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email, password]
+              properties:
+                full_name: { type: string, minLength: 2, maxLength: 120 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                phone: { type: string }
+      responses:
+        '201': { description: Account created; returns access and refresh tokens }
+        '400': { description: Invalid input }
+        '409': { description: Email/phone already exists }
+  /auth/login:
+    post:
+      summary: Sign in; returns an MFA challenge when enabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                mfa_code: { type: string, minLength: 6, maxLength: 6 }
+      responses:
+        '200': { description: Tokens or MFA challenge }
+        '401': { description: Invalid credentials or MFA code }
+  /auth/refresh:
+    post:
+      summary: Rotate a refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200': { description: New token pair; old refresh token revoked }
+        '401': { description: Expired or revoked token }
+  /auth/logout:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Revoke the supplied refresh token
+      responses:
+        '200': { description: Session revoked }
+  /auth/me:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get current user and MFA status
+      responses:
+        '200': { description: Current user }
+  /auth/mfa/setup:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Generate a local demo MFA code
+      responses:
+        '200': { description: Demo code; do not expose this behavior in production }
+  /auth/mfa/verify:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Enable MFA after verifying setup code
+      responses:
+        '200': { description: MFA enabled }
+        '400': { description: Invalid/expired code }
+  /auth/mfa/disable:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Disable MFA after current password check
+      responses:
+        '200': { description: MFA disabled }
+  /auth/password-reset/request:
+    post:
+      summary: Request a local demo reset token
+      responses:
+        '200': { description: Generic response; demo token returned only for local testing }
+  /auth/password-reset/confirm:
+    post:
+      summary: Consume a one-time password reset token
+      responses:
+        '200': { description: Password updated and refresh sessions revoked }
+        '400': { description: Invalid/expired token }
+  /wallets:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List current user's wallets and ledger balances
+      responses:
+        '200': { description: Wallet list }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create an INR or other supported currency wallet
+      responses:
+        '201': { description: Wallet created }
+  /wallets/{id}/demo-credit:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Add capped synthetic funds to an owned wallet
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: Balanced demo credit posted }
+        '400': { description: Invalid amount or cap exceeded }
+        '409': { description: Idempotency conflict }
+  /wallets/{id}/statement:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get own wallet ledger statement
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Statement entries }
+  /beneficiaries:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List own beneficiaries
+      responses:
+        '200': { description: Beneficiary list }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create beneficiary
+      responses:
+        '201': { description: Beneficiary created }
+  /beneficiaries/{id}:
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Update own beneficiary
+      responses:
+        '200': { description: Beneficiary updated }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Delete own beneficiary
+      responses:
+        '200': { description: Beneficiary deleted }
+  /transfers:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Transfer between active same-currency wallets
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, maxLength: 120 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_wallet_id, to_wallet_id, amount]
+              properties:
+                from_wallet_id: { type: string, format: uuid }
+                to_wallet_id: { type: string, format: uuid }
+                amount: { type: string, pattern: '^\\d+(\\.\\d{1,2})?$' }
+                description: { type: string }
+      responses:
+        '201': { description: Transfer posted }
+        '400': { description: Invalid amount or currency mismatch }
+        '403': { description: Source wallet not owned by caller }
+        '409': { description: Insufficient funds or idempotency conflict }
+  /transactions:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List own ledger transactions
+      responses:
+        '200': { description: Transaction list }
+  /transactions/{id}/reverse:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create compensating reversal for a posted transaction
+      responses:
+        '200': { description: Reversal posted }
+        '409': { description: Already reversed or not posted }
+  /dashboard:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get dashboard totals
+      responses:
+        '200': { description: Dashboard summary }
+  /payment-intents:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create simulated payment intent
+      responses:
+        '201': { description: Payment intent created }
+  /webhooks/demo:
+    post:
+      summary: Verify and deduplicate signed demo webhook
+      parameters:
+        - in: header
+          name: X-Demo-Signature
+          required: true
+          schema: { type: string }
+      responses:
+        '202': { description: Event accepted }
+        '200': { description: Duplicate ignored }
+        '401': { description: Invalid signature }
