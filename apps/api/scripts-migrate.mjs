@@ -9,11 +9,19 @@ dotenv.config({ path: "../../.env" });
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const client = new pg.Client({
-  host: process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT || 5433),
-  database: process.env.POSTGRES_DB,
-  user: process.env.POSTGRES_USER,
-  password: process.env.POSTGRES_PASSWORD,
+  connectionString: process.env.DATABASE_URL,
+  host: process.env.DATABASE_URL
+    ? undefined
+    : process.env.DB_HOST || "localhost",
+  port: process.env.DATABASE_URL
+    ? undefined
+    : Number(process.env.DB_PORT || 5433),
+  database: process.env.DATABASE_URL ? undefined : process.env.POSTGRES_DB,
+  user: process.env.DATABASE_URL ? undefined : process.env.POSTGRES_USER,
+  password: process.env.DATABASE_URL
+    ? undefined
+    : process.env.POSTGRES_PASSWORD,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : undefined,
 });
 
 const migrations = [

@@ -34,5 +34,5 @@ app.use('/api/v1/customers',customerRoutes);
 app.use('/api/v1',coreRoutes);
 app.use((_req,res)=>res.status(404).json({success:false,message:'Route not found'}));
 app.use(errorHandler);
-const port=Number(process.env.API_PORT||5000);
+const port = Number(process.env.PORT || process.env.API_PORT || 5000);
 app.listen(port,()=>console.log(`FinCore API running on http://localhost:${port}`));
