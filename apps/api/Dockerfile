@@ -25,4 +25,4 @@ COPY db/migrations /app/db/migrations
 
 EXPOSE 5000
 
-CMD ["npm", "start"]
+CMD ["sh", "-c", "node scripts-migrate.mjs && npm start"]
